@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Administrar tienda</title>
+<title>Adm Fieldline</title>
 <style>
 *{box-sizing:border-box;margin:0}
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f2f6;color:#1a1a1a}
@@ -30,12 +30,17 @@ input,select,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radiu
 .prev{width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin-top:8px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 20px;border-radius:30px;opacity:0;transition:.3s;pointer-events:none}
 #toast.on{opacity:1}
+.var{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:8px;background:#fafafa}
+.var .vf{flex:1;min-width:0;display:grid;gap:6px}
+.var .vrow{display:flex;gap:8px;align-items:center}
+.var input[type=color]{width:46px;height:38px;padding:2px;flex:none}
+.var input[type=file]{padding:6px}
 .nota{font-size:.8rem;color:#777;margin-top:8px}
 .aviso{display:none;background:#fff7d6;border:1px solid #f0d56a;padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:.9rem}
 </style>
 </head>
 <body>
-<header><strong>⚙ Administrar tienda</strong><span><a href="#" onclick="vista();return false" style="font-weight:700">👁 Vista previa ↗</a> &nbsp; <button class="b ok" style="margin:0;background:#ece8da;color:#111" onclick="exportar()">⬇ Descargar datos.json</button></span></header>
+<header><strong>Administrar tienda</strong><span><a href="#" onclick="vista();return false" style="font-weight:700"> Vista previa ↗</a> &nbsp; <button class="b ok" style="margin:0;background:#ece8da;color:#111" onclick="exportar()"> Descargar datos.json</button></span></header>
 <div class="wrap">
   <div id="aviso" class="aviso"></div>
   <div class="tabs" id="tabs">
@@ -48,14 +53,14 @@ input,select,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radiu
 <div id="toast"></div>
 <script src="store.js"></script>
 <script>
-let D = cargar(), tab = 'slides', edit = null, imgTmp = '';
+let D = cargar(), tab = 'slides', edit = null, imgTmp = '', varTmp = [];
 const $ = s => document.querySelector(s);
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
 function save() {
   guardar(D); toast('Guardado ✓');
   if (vistaWin && !vistaWin.closed) vistaWin.postMessage({ tipo: 'datos', D }, '*');
   const a = $('#aviso'); a.style.display = 'block';
-  a.innerHTML = '📌 Cambios guardados solo en este navegador. Para que los vean tus clientes: pulsa <b>⬇ Descargar datos.json</b> (arriba) y súbelo a GitHub.';
+  a.innerHTML = 'Cambios guardados solo en este navegador. Para que los vean tus clientes: pulsa <b> Descargar datos.json</b> (arriba) y súbelo a GitHub.';
 }
 function nid() { return Date.now(); }
 // Vista previa de la tienda con tu borrador (se actualiza sola al guardar)
@@ -142,31 +147,59 @@ function vistaProductos() {
   const p = edit ? D.productos.find(x => x.id === edit) || {} : {};
   $('#vista').innerHTML = `
   <div class="box"><h2>${edit ? 'Editar producto' : 'Nuevo producto'}</h2>
-    <div class="row"><div><label>Nombre</label><input id="p_nombre" value="${esc(p.nombre)}"></div>
-    <div><label>Categoría</label><select id="p_cat">
+    <div class="row"><div><label>Nombre del modelo</label><input id="p_nombre" value="${esc(p.nombre)}"></div>
+    <div><label>Categoría</label><select id="p_cat" onchange="catCambio('p_cat','p_gen')">
       ${Object.entries(CATS).map(([k, n]) => `<option value="${k}" ${p.categoria === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-    <label>Precio (MXN)</label><input id="p_precio" type="number" min="0" value="${esc(p.precio)}">
+    <div class="row"><div><label>Género</label><select id="p_gen">
+      ${Object.entries(GENEROS).map(([k, n]) => `<option value="${k}" ${(p.genero || 'unisex') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div><label>Precio (MXN)</label><input id="p_precio" type="number" min="0" value="${esc(p.precio)}"></div></div>
     <label>Descripción</label><textarea id="p_desc" rows="2">${esc(p.descripcion)}</textarea>
-    ${campoImagen(p.imagen)}
+    <label>Colores del modelo (cada color con su foto)</label>
+    <div id="vars"></div>
+    <button class="b sec" style="margin-top:4px" onclick="agregaVar()">+ Agregar otro color</button>
+    <p class="nota">Zapatos: el cliente elige el color con circulitos. Playeras, sudaderas y joyería: cambia con flechas. Toca el cuadro de color para elegir el tono; si solo hay un color no se muestran controles.</p>
     <button class="b ok" onclick="guardarProd()">${edit ? 'Actualizar' : 'Agregar producto'}</button>
     ${edit ? '<button class="b sec" onclick="edit=null;render()">Cancelar</button>' : ''}
   </div>
   <div class="box"><h2>Subir muchas fotos de golpe</h2>
     <label>Categoría para todas</label>
-    <select id="m_cat">${Object.entries(CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+    <select id="m_cat" onchange="catCambio('m_cat','m_gen')">${Object.entries(CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+    <label>Género para todas</label>
+    <select id="m_gen">${Object.entries(GENEROS).map(([k, n]) => `<option value="${k}" ${k === 'unisex' ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <label>Fotos (puedes elegir varias)</label>
     <input type="file" id="m_files" accept="image/*" multiple onchange="masivo(this)">
     <p class="nota">Se crea un producto por foto con el nombre "Producto nuevo". Después edítalo para ponerle nombre y precio.</p>
   </div>
   <div class="box"><h2>Productos (${D.productos.length})</h2>
-    ${D.productos.map((x, i) => `<div class="item"><div class="th" style='${fondo(x.imagen, i)}'></div>
-      <div class="t"><b>${esc(x.nombre)}</b><small>${esc(CATS[x.categoria] || '')} · ${Number(x.precio) > 0 ? '$' + esc(x.precio) : 'Consultar precio'}</small></div>
+    ${D.productos.map((x, i) => `<div class="item"><div class="th" style='${fondoVar(x.variantes[0], i)}'></div>
+      <div class="t"><b>${esc(x.nombre)}</b><small>${esc(CATS[x.categoria] || '')} · ${esc(GENEROS[x.genero] || '')} · ${x.variantes.length} color${x.variantes.length > 1 ? 'es' : ''} · ${Number(x.precio) > 0 ? '$' + esc(x.precio) : 'Consultar precio'}</small></div>
       <button class="b sec" style="margin:0;padding:7px 12px" onclick="edit=${x.id};render();scrollTo(0,0)">Editar</button>
       <button class="b del" onclick="borrarProd(${x.id})">✕</button></div>`).join('') || '<p class="nota">Sin productos.</p>'}
   </div>`;
+  varTmp = p.variantes ? JSON.parse(JSON.stringify(p.variantes)) : [{ color: '', hex: '', imagen: '' }];
+  pintaVars();
 }
+/* Editor de colores (variantes) */
+function pintaVars() {
+  $('#vars').innerHTML = varTmp.map((v, i) => `<div class="var">
+    <div class="th" style='${fondoVar(v, i)}'></div>
+    <div class="vf">
+      <input placeholder="Color (ej. Negro)" value="${esc(v.color)}" oninput="varTmp[${i}].color=this.value">
+      <div class="vrow"><input type="color" title="Tono del color" value="${esc(v.hex || '#cccccc')}" oninput="varTmp[${i}].hex=this.value" onchange="pintaVars()">
+        <input type="file" accept="image/*" onchange="varImg(${i},this)"></div>
+      <input placeholder="o pega el enlace de la foto (opcional)" value="${v.imagen && !v.imagen.startsWith('data:') ? esc(v.imagen) : ''}" oninput="varTmp[${i}].imagen=this.value" onchange="pintaVars()">
+    </div>
+    ${varTmp.length > 1 ? `<button class="b del" onclick="quitaVar(${i})" title="Quitar color">✕</button>` : ''}</div>`).join('');
+}
+// Licra es solo para mujer: al elegirla, el género se fija en Mujer
+function catCambio(c, g) { if (SOLO_MUJER.includes($('#' + c).value)) $('#' + g).value = 'mujer'; }
+function agregaVar() { varTmp.push({ color: '', hex: '', imagen: '' }); pintaVars(); }
+function quitaVar(i) { varTmp.splice(i, 1); pintaVars(); }
+function varImg(i, input) { leerImg(input, d => { varTmp[i].imagen = d; pintaVars(); }); }
 function guardarProd() {
-  const o = { nombre: $('#p_nombre').value.trim(), categoria: $('#p_cat').value, precio: Number($('#p_precio').value) || 0, descripcion: $('#p_desc').value.trim(), imagen: imgTmp };
+  const vs = varTmp.map(v => ({ color: (v.color || '').trim(), hex: v.hex || '', imagen: (v.imagen || '').trim() })).filter(v => v.color || v.hex || v.imagen);
+  if (!vs.length) vs.push({ color: '', hex: '', imagen: '' });
+  const o = { nombre: $('#p_nombre').value.trim(), categoria: $('#p_cat').value, genero: SOLO_MUJER.includes($('#p_cat').value) ? 'mujer' : $('#p_gen').value, precio: Number($('#p_precio').value) || 0, descripcion: $('#p_desc').value.trim(), variantes: vs, imagen: vs[0].imagen };
   if (!o.nombre) return toast('Escribe un nombre');
   if (edit) Object.assign(D.productos.find(x => x.id === edit), o); else D.productos.push({ id: nid(), ...o });
   edit = null; save(); render();
@@ -221,7 +254,7 @@ async function masivo(inp) {
   if (!files.length) return;
   toast('Procesando ' + files.length + ' fotos…');
   for (let i = 0; i < files.length; i++) {
-    D.productos.push({ id: nid() + i, categoria: cat, nombre: 'Producto nuevo', precio: 0, descripcion: '', imagen: await reducir(files[i]) });
+    const im = await reducir(files[i]); D.productos.push({ id: nid() + i, categoria: cat, genero: SOLO_MUJER.includes(cat) ? 'mujer' : $('#m_gen').value, nombre: 'Producto nuevo', precio: 0, descripcion: '', imagen: im, variantes: [{ color: '', hex: '', imagen: im }] });
   }
   save(); render();
 }
@@ -229,7 +262,7 @@ async function traerPublicado() {
   try {
     const r = await fetch('datos.json?v=' + Date.now(), { cache: 'no-store' });
     const d = await r.json(); if (!d.config) throw 0;
-    D = d; save(); render();
+    D = prep(d); save(); render();
   } catch (e) { toast('No se pudo leer datos.json'); }
 }
 function exportar() {
@@ -240,9 +273,9 @@ function exportar() {
 }
 function importar(inp) {
   const f = inp.files[0]; if (!f) return;
-  f.text().then(t => { try { const d = JSON.parse(t); if (!d.config) throw 0; D = d; save(); render(); } catch (e) { toast('Archivo no válido'); } });
+  f.text().then(t => { try { const d = JSON.parse(t); if (!d.config) throw 0; D = prep(d); save(); render(); } catch (e) { toast('Archivo no válido'); } });
 }
-cargarAdmin().then(d => { D = d; render(); });
+cargarAdmin().then(d => { D = prep(d); render(); });
 </script>
 </body>
 </html>
